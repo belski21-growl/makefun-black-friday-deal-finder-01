@@ -1,0 +1,125 @@
+// Friday Verdict — the wiring.
+//
+// Hash routes, two pages:
+//   #/            the board, with live search and filters
+//   #/deal/<id>   one deal's full maths
+// The board's state lives in one object; every control re-renders the
+// list in place, so search and filters work without a reload and without
+// any network — the deals are already in the page's own files.
+//
+// window.__shotReady is false while a page renders and true once it is
+// on screen, so a screenshot script knows when to capture.
+
+import { CATEGORIES, CHECKED_LABEL, STORES, deals } from "./data.js";
+import { boardControls, boardPage, dealCard, dealPage, notFoundPage } from "./views.js";
+import { boardTotals, discountOf, savingOf, summaryLine, verdictOf } from "./verdict.js";
+
+const app = document.getElementById("app");
+const footerNote = document.getElementById("checked-note");
+
+const state = {
+  q: "",
+  category: "All categories",
+  store: "All stores",
+  minCut: "any",
+  sort: "cut",
+};
+
+function visibleDeals() {
+  const q = state.q.trim().toLowerCase();
+  const min = state.minCut === "any" ? 0 : Number(state.minCut);
+  let shown = deals.filter((d) => {
+    if (q && !`${d.title} ${d.store} ${d.category}`.toLowerCase().includes(q)) return false;
+    if (state.category !== "All categories" && d.category !== state.category) return false;
+    if (state.store !== "All stores" && d.store !== state.store) return false;
+    if (discountOf(d) < min) return false;
+    return true;
+  });
+  const by = {
+    cut: (a, b) => discountOf(b) - discountOf(a),
+    saving: (a, b) => savingOf(b) - savingOf(a),
+    price: (a, b) => a.price - b.price,
+  }[state.sort];
+  return [...shown].sort(by);
+}
+
+function renderBoard() {
+  const shown = visibleDeals();
+  const controls = boardControls(CATEGORIES, STORES, state);
+  app.innerHTML = boardPage({
+    totals: boardTotals(deals),
+    shown,
+    total: deals.length,
+    controls,
+    summary: summaryLine(deals),
+  });
+  app.querySelector("#q").addEventListener("input", (e) => {
+    state.q = e.target.value;
+    refreshListOnly();
+  });
+  for (const [id, key] of [
+    ["category", "category"],
+    ["store", "store"],
+    ["mincut", "minCut"],
+    ["sort", "sort"],
+  ]) {
+    app.querySelector(`#${id}`).addEventListener("change", (e) => {
+      state[key] = e.target.value;
+      refreshListOnly();
+    });
+  }
+}
+
+function refreshListOnly() {
+  // Re-render the cards and the count without rebuilding the controls,
+  // so the search box keeps focus and the typed text stays put.
+  const shown = visibleDeals();
+  const grid = app.querySelector(".grid");
+  const count = app.querySelector(".count");
+  if (!grid || !count) return;
+  grid.innerHTML =
+    shown.map(dealCard).join("\n") ||
+    '<p class="empty">No deal matches. Loosen a filter or clear the search.</p>';
+  count.textContent = `Showing ${shown.length} of ${deals.length} deals`;
+}
+
+function applyHashFilters() {
+  // Shareable filtered views: #/?mincut=50, #/?q=airpods&store=Amazon …
+  // A filter in the address bar wins over the defaults, and the controls
+  // show it, so a screenshot of a filtered board is the site itself.
+  const m = location.hash.match(/^#\/\?(.*)$/);
+  if (!m) return;
+  const params = new URLSearchParams(m[1]);
+  const q = params.get("q");
+  if (q !== null) state.q = q;
+  const cat = params.get("category");
+  if (cat && (cat === "All categories" || CATEGORIES.includes(cat))) state.category = cat;
+  const store = params.get("store");
+  if (store && (store === "All stores" || STORES.includes(store))) state.store = store;
+  const min = params.get("mincut");
+  if (min && ["any", "30", "50", "60"].includes(min)) state.minCut = min;
+  const sort = params.get("sort");
+  if (sort && ["cut", "saving", "price"].includes(sort)) state.sort = sort;
+}
+
+function render() {
+  window.__shotReady = false;
+  const match = location.hash.match(/^#\/deal\/([^/?]+)/);
+  if (match) {
+    const found = deals.find((d) => d.id === decodeURIComponent(match[1]));
+    document.title = `${found ? found.title : "Not found"} | Friday Verdict`;
+    app.innerHTML = found ? dealPage(found) : notFoundPage();
+  } else {
+    document.title = "Friday Verdict — Black Friday deals, checked today";
+    applyHashFilters();
+    renderBoard();
+  }
+  window.scrollTo(0, 0);
+  window.__shotReady = true;
+}
+
+if (footerNote) footerNote.textContent = `All ${deals.length} prices checked ${CHECKED_LABEL}. Verdicts computed from the discount; see How we check below.`;
+void verdictOf;
+
+window.addEventListener("hashchange", render);
+render();
