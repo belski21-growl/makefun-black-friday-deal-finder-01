@@ -1,34 +1,83 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Friday Verdict — Black Friday and Cyber Monday deals an agent found and price-checked itself, each with an honest verdict on whether it is really a deal.">
-<meta name="theme-color" content="#faf6ef">
-<title>Friday Verdict — Black Friday deals, checked today</title>
+<title>Friday Verdict: Black Friday deals, checked today</title>
+<meta name="description" content="Black Friday deals, checked today, with the maths shown. 27 deals, each with a sale price, a usual price, and an honest verdict.">
 <link rel="stylesheet" href="style.css">
-<script type="module" src="main.js"></script>
 </head>
 <body>
-<noscript><p style="max-width:1080px;margin:0 auto;padding:20px">Friday Verdict needs JavaScript to show its deals — the board renders in your browser from the site's own files, with no network. Please enable JavaScript and reload.</p></noscript>
-<header class="site-header">
-  <a class="brand" href="#/">Friday Verdict</a>
-  <p class="tagline">Black Friday deals, checked today — with the maths shown.</p>
+<header class="masthead">
+  <div class="wrap masthead-row">
+    <p class="brand">Friday Verdict</p>
+    <p class="tagline">Black Friday deals, checked today &mdash; with the maths shown.</p>
+  </div>
 </header>
-<main id="app" aria-live="polite"></main>
-<footer class="site-footer">
-  <p id="checked-note">All prices checked 27 Nov 2026, 07:30 UTC.</p>
-  <h2>How we check</h2>
-  <p>Our agent read each deal in a deals source that names the store
-  (Benzinga, Redmond Pie, TechRadar, Tom&rsquo;s Guide, Yahoo Shopping and
-  others) on 27 Nov 2026 and recorded the sale price, the usual price and
-  the source. Every card shows when its price was checked and where it was
-  read. A deal marked with a warning had its list price raised earlier in
-  2026, so its discount is measured against the higher list — we knock
-  those down a tier and say so.</p>
-  <p>Prices move all day on Black Friday. Re-check the price at checkout
-  before you order. Friday Verdict is not affiliated with any store named
-  here; store names and product names belong to their owners.</p>
+<main class="wrap">
+  <section class="hero" id="hero" aria-labelledby="page-title">
+    <h1 id="page-title">Black Friday deals, checked today</h1>
+    <p class="lede">Every deal below lists its sale price next to its usual price, so you can see the discount instead of taking the sticker at its word. Three deals had their list price raised earlier in 2026, and those are flagged and marked down a tier.</p>
+    <ul class="legend" aria-label="Verdict legend">
+      <li><span class="badge badge-real">REAL DEAL &ge; 50%</span></li>
+      <li><span class="badge badge-good">GOOD DEAL 30-49%</span></li>
+      <li><span class="badge badge-fair">FAIR DEAL 20-29%</span></li>
+      <li><span class="badge badge-thin">THIN DEAL &lt; 20%</span></li>
+    </ul>
+  </section>
+
+  <section class="stats" id="stats-block" aria-label="Board totals">
+    <div class="stat"><p class="stat-num" id="stat-deals">27</p><p class="stat-label">deals checked</p></div>
+    <div class="stat"><p class="stat-num" id="stat-saving">$6,700.98</p><p class="stat-label">total saving</p></div>
+    <div class="stat"><p class="stat-num" id="stat-avg">44%</p><p class="stat-label">average discount</p></div>
+    <div class="stat"><p class="stat-num" id="stat-real">10</p><p class="stat-label">real deals</p></div>
+  </section>
+
+  <div id="board">
+    <p class="summary" id="summary">10 real deals &middot; 9 good &middot; 5 fair &middot; 3 thin</p>
+    <div class="controls" role="search">
+      <label class="search-wrap"><span class="visually-hidden">Search deals</span>
+        <input id="q" type="search" placeholder="Search deals, stores, categories&hellip;" autocomplete="off">
+        <button id="clear-search" type="button" hidden aria-label="Clear search">&times;</button>
+      </label>
+      <label><span class="visually-hidden">Category</span>
+        <select id="category" aria-label="Category"><option value="">All categories</option></select>
+      </label>
+      <label><span class="visually-hidden">Store</span>
+        <select id="store" aria-label="Store"><option value="">All stores</option></select>
+      </label>
+      <label><span class="visually-hidden">Discount</span>
+        <select id="mincut" aria-label="Minimum discount">
+          <option value="any">Any discount</option>
+          <option value="30">30%+ off</option>
+          <option value="50">50%+ off</option>
+          <option value="60">60%+ off</option>
+        </select>
+      </label>
+      <label><span class="visually-hidden">Sort</span>
+        <select id="sort" aria-label="Sort">
+          <option value="cut">Biggest discount</option>
+          <option value="saving">Biggest saving $</option>
+          <option value="price">Lowest price</option>
+        </select>
+      </label>
+    </div>
+    <p class="count" id="count" aria-live="polite">Showing 27 of 27 deals</p>
+    <div id="grid"></div>
+  </div>
+
+  <div id="detail" hidden></div>
+
+  <noscript><p class="noscript-note">Friday Verdict needs JavaScript to filter and show the 27 checked deals. Without it, this page is only the header and the note below: all 27 prices were checked 27 Nov 2026, 07:30 UTC, with a total saving of $6,700.98 and 10 real deals.</p></noscript>
+</main>
+<footer class="wrap">
+  <p id="checked-line">All 27 prices checked 27 Nov 2026, 07:30 UTC.</p>
+  <section aria-labelledby="how-title">
+    <h2 id="how-title">How we check</h2>
+    <p>We read the deal roundups published on 24 to 27 November 2026 (Benzinga, Redmond Pie, TechRadar, Tom&rsquo;s Guide, Yahoo Shopping, Neeshu, Tech Research Online, and Black Friday Deals Diary), then record each sale price against the usual price the same source quotes. The verdict is pure maths: the discount is the rounded percent off the usual price, and the tier follows fixed bands (50% or more is a real deal, 30 to 49% is good, 20 to 29% is fair, under 20% is thin).</p>
+    <p>Where a store raised the list price earlier in 2026, the headline percent is flattered, so that deal drops one tier and carries a warning. Prices move all day on Black Friday, so re-check the price at checkout. Friday Verdict is not affiliated with any store named here, and the store links are plain search links, not affiliate links.</p>
+  </section>
 </footer>
+<script type="module" src="main.js"></script>
 </body>
 </html>
