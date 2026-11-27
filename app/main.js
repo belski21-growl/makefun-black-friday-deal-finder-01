@@ -23,6 +23,7 @@ const state = {
   store: "All stores",
   minCut: "any",
   sale: "all",
+  lowOnly: false,
   sort: "cut",
 };
 
@@ -34,6 +35,7 @@ function visibleDeals() {
     if (state.category !== "All categories" && d.category !== state.category) return false;
     if (state.store !== "All stores" && d.store !== state.store) return false;
     if (state.sale === "cyber" && !d.cyber) return false;
+    if (state.lowOnly && !d.lowNote) return false;
     if (discountOf(d) < min) return false;
     return true;
   });
@@ -54,7 +56,27 @@ function renderBoard() {
     total: deals.length,
     controls,
     summary: summaryLine(deals),
+    categories: CATEGORIES,
+    state,
   });
+  for (const pill of app.querySelectorAll(".pill[data-cat]")) {
+    pill.addEventListener("click", () => {
+      state.category = pill.dataset.cat;
+      renderBoard();
+    });
+  }
+  for (const pill of app.querySelectorAll(".pill[data-quick]")) {
+    pill.addEventListener("click", () => {
+      const k = pill.dataset.quick;
+      state.minCut = "any";
+      state.sale = "all";
+      state.lowOnly = false;
+      if (k === "real") state.minCut = "50";
+      if (k === "cyber") state.sale = "cyber";
+      if (k === "low") state.lowOnly = true;
+      renderBoard();
+    });
+  }
   app.querySelector("#q").addEventListener("input", (e) => {
     state.q = e.target.value;
     refreshListOnly();
@@ -103,6 +125,8 @@ function applyHashFilters() {
   if (min && ["any", "30", "50", "60"].includes(min)) state.minCut = min;
   const sale = params.get("sale");
   if (sale && ["all", "cyber"].includes(sale)) state.sale = sale;
+  const low = params.get("low");
+  if (low === "1") state.lowOnly = true;
   const sort = params.get("sort");
   if (sort && ["cut", "saving", "price"].includes(sort)) state.sort = sort;
 }
@@ -113,7 +137,13 @@ function render() {
   if (match) {
     const found = deals.find((d) => d.id === decodeURIComponent(match[1]));
     document.title = `${found ? found.title : "Not found"} | Friday Verdict`;
-    app.innerHTML = found ? dealPage(found) : notFoundPage();
+    const related = found
+      ? deals
+          .filter((d) => d.category === found.category && d.id !== found.id)
+          .sort((a, b) => discountOf(b) - discountOf(a))
+          .slice(0, 3)
+      : [];
+    app.innerHTML = found ? dealPage(found, related) : notFoundPage();
   } else {
     document.title = "Friday Verdict, Black Friday deals, checked today";
     applyHashFilters();

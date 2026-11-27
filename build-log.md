@@ -114,3 +114,71 @@
   - NOT submitted: no bundle, no check, no resubmit in this round. That
     is the parent coordinator's pre-submit gate plus the user's approval,
     and round 2 cutoff is 28 Nov 07:42 WIB with round 3 at 19:42 WIB.
+
+## Round 4 revision (28 Nov 2026, ~05:40-06:00 WIB, builder subagent Muse)
+
+- Trigger: brief with 3 verified reference screenshots, opened and seen
+  by the builder: Slickdeals Black Friday, Tom's Guide Deals, Amazon
+  Black Friday (files in references/, paths in the brief). Skills:
+  frontend-design (versi tidak tercantum), makefun-entry-differentiation
+  1.0.0, makefun-top10-analysis 1.0.0, makefun 1.5.234. Classification
+  stays RINGAN. Data UNCHANGED: still 59 deals, same prices, stores,
+  verdicts, totals ($16,753.77, 38% avg, 16/18/15/10). This round is a
+  visual revision only, no new deals, no invented prices.
+- Differentiator (unchanged): the only board that shows its work on
+  every card. Round 4 makes it VISIBLE in screenshot 1: the cut is now
+  a red tag on the picture itself, not only a badge under the price.
+- Patterns borrowed, per reference (seen, not described from memory):
+  - Slickdeals: black header bar with the brand in white and a red
+    rule under it; cards with a picture, a bold sale price, a struck
+    usual price, the store, and a tag on the picture.
+  - Amazon: red "-48%" cut badge on the picture, "Cyber Mon" tag on
+    the picture, quick-filter pill row (All deals / Real deals 50%+ /
+    Cyber Monday / Lowest ever), big red sale price.
+  - Tom's Guide: outlined category pill buttons (All categories + 15
+    categories) in a scrollable row; pills are real filters, not links.
+- Changes:
+  - Header: dark bar (#16130f), white brand, red bottom rule.
+  - Hero compacted: lede cut to one sentence; 4 stat cards replaced by
+    one inline stats strip (59 deals checked, $16,753.77 total saving,
+    38% average discount, 16 real deals); legend unchanged.
+  - Pills: category pill row (16 pills, horizontal scroll) + quick
+    pill row (All deals, Real deals 50%+, Cyber Monday, Lowest ever).
+    Clicking a pill sets the same state as the selects, so the two stay
+    in sync; Lowest ever is a new filter (lowNote only, #/?low=1).
+  - Cards: picture tile 76px -> 120px, icon larger; red cut badge
+    top-left of the tile; blue Cyber Mon tag top-right where the deal
+    runs through Cyber Monday; sale price 21px -> 24px.
+  - Deal page: two-column layout (picture + verdict left, title +
+    price + facts right); big sale price ($1,399.99 at 32px) with a red
+    discount bar showing the cut as a filled share of the usual price;
+    "More {category} deals" section with the 3 biggest cuts in the
+    same category (computed from data, e.g. LG C6 page shows Hisense
+    QD5 -68% first).
+- Validation (28 Nov 2026, ~06:00 WIB):
+  - Node logic check: 59 deals, 15 categories, 6 stores; 0 bad rows;
+    totals unchanged ($16,753.77, 38%, 16/18/15/10).
+  - Playwright functional test (chromium-1255): TVs pill shows
+    "Showing 11 of 59 deals"; Lowest-ever pill on top of it shows
+    "Showing 1 of 59 deals" (1 lowest-ever TV, filters combine);
+    deal page related section renders ("More TVs deals", Hisense QD5
+    -68%, $799.99, REAL DEAL).
+  - Local serve + Playwright Chromium renders verified by eye: board
+    (1280x800) shows dark header, pills, red badges, card titles at
+    the fold; deal page (LG C6) shows two-column layout, cut bar at
+    48%, facts; phone (390x844) single column, pills scroll sideways;
+    cyber-filtered view shows "Showing 54 of 59 deals" with the Cyber
+    Monday pill active.
+  - Screenshots (real renders, JPEG q85): 1-board.jpg 1280x800 125.552 B;
+    2-deal.jpg 1280x800 82.494 B; 3-board-phone.jpg 390x844 70.341 B;
+    4-filtered.jpg 1280x800 127.514 B, all <=256 KiB, long side <=1280,
+    short side >=360.
+  - main.ts run 2x (MAKEFUN_OUTPUT_DIR=/tmp/bfdf-r4-out1 + out2):
+    DETERMINISTIC, dossier.json sha256
+    d57b5d76b23aa57f5ef173dee329a66dcf792a42824878052634765190a37741 both
+    runs; out/ 1.064.558 B total.
+  - Punctuation check: no em dash, en dash or U+2011 in new app text
+    (3 pre-existing em dashes remain in code comments in style.css and
+    main.ts headers, which the rule exempts).
+  - NOT submitted: no bundle, no check, no resubmit in this round.
+    Pre-submit gate + user approval stay with the coordinator.

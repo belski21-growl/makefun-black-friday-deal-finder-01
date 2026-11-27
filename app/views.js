@@ -26,7 +26,10 @@ function badge(deal) {
 export function dealCard(deal) {
   const v = verdictOf(deal);
   return `<article class="card">
-  ${tileFor(deal.category)}
+  <div class="tile-wrap">${tileFor(deal.category)}
+    <span class="pct-badge">-${v.pct}%</span>
+    ${deal.cyber ? `<span class="cyber-tag">Cyber Mon</span>` : ""}
+  </div>
   <a class="card-title" href="#/deal/${encodeURIComponent(deal.id)}">${escape(deal.title)}</a>
   <p class="card-store">${escape(deal.store)} · ${escape(deal.category)}</p>
   <p class="card-price"><strong>${usd(deal.price)}</strong> <s>${usd(deal.was)}</s>
@@ -94,43 +97,74 @@ export function boardControls(categories, stores, state) {
 </section>`;
 }
 
-export function boardPage({ totals, shown, total, controls, summary }) {
+export function boardPills(categories, state) {
+  const catPills = ["All categories", ...categories]
+    .map(
+      (c) =>
+        `<button type="button" class="pill${state.category === c ? " pill-on" : ""}" data-cat="${escape(c)}">${escape(c)}</button>`,
+    )
+    .join("");
+  const quick = [
+    ["all", "All deals"],
+    ["real", "Real deals, 50%+ off"],
+    ["cyber", "Cyber Monday"],
+    ["low", "Lowest ever"],
+  ]
+    .map(([k, label]) => {
+      const on =
+        (k === "all" && state.minCut === "any" && state.sale === "all" && !state.lowOnly) ||
+        (k === "real" && state.minCut === "50") ||
+        (k === "cyber" && state.sale === "cyber") ||
+        (k === "low" && state.lowOnly);
+      return `<button type="button" class="pill pill-quick${on ? " pill-on" : ""}" data-quick="${k}">${label}</button>`;
+    })
+    .join("");
+  return `<nav class="pills" aria-label="Browse by category">${catPills}</nav>
+<nav class="pills pills-quick" aria-label="Quick filters">${quick}</nav>`;
+}
+
+export function boardPage({ totals, shown, total, controls, summary, categories, state }) {
   const cards = shown.map(dealCard).join("\n");
   return `<h1>Black Friday deals, checked today</h1>
-<p class="lede">Every deal below was found and price-checked by our agent, with the
-store, the sale price, the usual price and the time it was checked. The
-badge on each card says plainly whether it is really a deal, and the
-picture shows what it is. No big red percentage taken on trust.</p>
+<p class="lede">Every deal was found and price-checked by our agent. The badge says plainly whether it is really a deal, and the red tag shows the cut.</p>
 <p class="cyber-strip">Cyber Monday, Mon 30 Nov: ${CYBER_COUNT} of ${totals.count} deals on
 this board run through Cyber Monday. Best Buy doorbusters mostly end
 Sat 28 Nov, so do not wait on those.</p>
+<p class="stats-strip" aria-label="Board totals"><span><strong>${totals.count}</strong> deals checked</span><span><strong>${usd(totals.saving)}</strong> total saving</span><span><strong>${totals.avg}%</strong> average discount</span><span><strong>${totals.real}</strong> real deals (50%+ off)</span></p>
 <p class="legend" aria-label="What the verdict badges mean">
   <span class="verdict verdict-real">REAL DEAL</span> 50%+ off ·
   <span class="verdict verdict-good">GOOD DEAL</span> 30-49% off ·
   <span class="verdict verdict-fair">FAIR DEAL</span> 20-29% off ·
   <span class="verdict verdict-thin">THIN DEAL</span> under 20% off
 </p>
-<section class="stats" aria-label="Board totals">
-  <div><strong>${totals.count}</strong><span>deals checked</span></div>
-  <div><strong>${usd(totals.saving)}</strong><span>total saving if you bought them all</span></div>
-  <div><strong>${totals.avg}%</strong><span>average discount</span></div>
-  <div><strong>${totals.real}</strong><span>real deals (50%+ off)</span></div>
-</section>
+${boardPills(categories, state)}
 <p class="summary-line">${escape(summary)}</p>
 ${controls}
 <p class="count" role="status">Showing ${shown.length} of ${total} deals</p>
 <div class="grid">${cards || '<p class="empty">No deal matches. Loosen a filter or clear the search.</p>'}</div>`;
 }
 
-export function dealPage(deal) {
+export function dealPage(deal, related) {
   const v = verdictOf(deal);
+  const rel = (related || [])
+    .map(dealCard)
+    .join("\n");
   return `<p><a class="back" href="#/">&larr; All deals</a></p>
 <article class="detail">
-  ${tileFor(deal.category)}
+  <div class="detail-visual">
+    <div class="tile-wrap">${tileFor(deal.category)}
+      <span class="pct-badge">-${v.pct}%</span>
+      ${deal.cyber ? `<span class="cyber-tag">Cyber Mon</span>` : ""}
+    </div>
+    <p class="detail-verdict">${badge(deal)} <span class="blurb">${escape(v.blurb)}</span></p>
+    ${deal.lowNote ? `<p class="low-box">★ Lowest ever: ${escape(deal.lowNote)}</p>` : ""}
+    ${v.warning ? `<p class="warning-box">⚠ ${escape(v.warning)}</p>` : ""}
+  </div>
+  <div class="detail-main">
   <h1>${escape(deal.title)}</h1>
-  <p class="detail-verdict">${badge(deal)} <span class="blurb">${escape(v.blurb)}</span></p>
-  ${deal.lowNote ? `<p class="low-box">★ Lowest ever: ${escape(deal.lowNote)}</p>` : ""}
-  ${v.warning ? `<p class="warning-box">⚠ ${escape(v.warning)}</p>` : ""}
+  <p class="detail-price"><strong>${usd(deal.price)}</strong> <s>${usd(deal.was)}</s> <span class="save">you save ${usd(v.saving)}</span></p>
+  <div class="cut-bar" role="img" aria-label="${v.pct}% off the usual price"><div style="width:${v.pct}%"></div></div>
+  <p class="cut-label">${v.pct}% off the usual price of ${usd(deal.was)}</p>
   <dl class="facts">
     <dt>Store</dt><dd>${escape(deal.store)}</dd>
     <dt>Category</dt><dd>${escape(deal.category)}</dd>
@@ -146,7 +180,9 @@ export function dealPage(deal) {
   <p class="note">Prices move all day on Black Friday. Re-check the price at
   checkout before you order, the checked time above is when our agent
   last saw this price.</p>
-</article>`;
+  </div>
+</article>
+${rel ? `<section class="related"><h2>More ${escape(deal.category)} deals</h2><div class="grid">${rel}</div></section>` : ""}`;
 }
 
 export function notFoundPage() {
