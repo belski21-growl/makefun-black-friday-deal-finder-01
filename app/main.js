@@ -1,156 +1,130 @@
-// Friday Verdict app shell: hash routing, live filtering, and rendering.
-// All data is local. The filter state lives in the URL hash so a filtered
-// board can be shared as a link, for example #/?q=airpods&store=Amazon&mincut=50.
-import { CATEGORIES, CHECKED_LABEL, DEALS, STORES } from "./data.js";
-import { boardTotals, discountOf, money, summaryLine, verdictOf } from "./verdict.js";
-import { boardHtml, detailHtml, notFoundHtml } from "./views.js";
+// Friday Verdict, the wiring.
+//
+// Hash routes, two pages:
+//   #/            the board, with live search and filters
+//   #/deal/<id>   one deal's full maths
+// The board's state lives in one object; every control re-renders the
+// list in place, so search and filters work without a reload and without
+// any network, the deals are already in the page's own files.
+//
+// window.__shotReady is false while a page renders and true once it is
+// on screen, so a screenshot script knows when to capture.
 
-window.__shotReady = false;
+import { CATEGORIES, CHECKED_LABEL, CHECKED_LABEL_2, CYBER_COUNT, STORES, deals } from "./data.js";
+import { boardControls, boardPage, dealCard, dealPage, notFoundPage } from "./views.js";
+import { boardTotals, discountOf, savingOf, summaryLine, verdictOf } from "./verdict.js";
 
-const boardEl = document.getElementById("board");
-const detailEl = document.getElementById("detail");
-const gridEl = document.getElementById("grid");
-const countEl = document.getElementById("count");
-const summaryEl = document.getElementById("summary");
-const searchEl = document.getElementById("q");
-const categoryEl = document.getElementById("category");
-const storeEl = document.getElementById("store");
-const mincutEl = document.getElementById("mincut");
-const sortEl = document.getElementById("sort");
-const clearEl = document.getElementById("clear-search");
+const app = document.getElementById("app");
+const footerNote = document.getElementById("checked-note");
 
-const SORTS = {
-  cut: (a, b) => discountOf(b) - discountOf(a),
-  saving: (a, b) => verdictOf(b).saving - verdictOf(a).saving,
-  price: (a, b) => a.price - b.price,
+const state = {
+  q: "",
+  category: "All categories",
+  store: "All stores",
+  minCut: "any",
+  sale: "all",
+  sort: "cut",
 };
 
-function readHash() {
-  const raw = window.location.hash.replace(/^#\/?/, "");
-  const params = new URLSearchParams(raw);
-  const dealMatch = window.location.hash.match(/^#\/deal\/([^/?#]+)/);
-  return {
-    dealId: dealMatch ? decodeURIComponent(dealMatch[1]) : null,
-    q: params.get("q") || "",
-    category: params.get("category") || "",
-    store: params.get("store") || "",
-    mincut: params.get("mincut") || "any",
-    sort: SORTS[params.get("sort") || ""] ? params.get("sort") : "cut",
-  };
-}
-
-function writeHash(state) {
-  const params = new URLSearchParams();
-  if (state.q) params.set("q", state.q);
-  if (state.category) params.set("category", state.category);
-  if (state.store) params.set("store", state.store);
-  if (state.mincut && state.mincut !== "any") params.set("mincut", state.mincut);
-  if (state.sort && state.sort !== "cut") params.set("sort", state.sort);
-  const query = params.toString();
-  const next = "#/" + (query ? "?" + query : "");
-  if (window.location.hash !== next) history.replaceState(null, "", next);
-}
-
-function currentState() {
-  return {
-    q: searchEl.value.trim(),
-    category: categoryEl.value,
-    store: storeEl.value,
-    mincut: mincutEl.value,
-    sort: sortEl.value,
-  };
-}
-
-function applyFilters(state) {
-  const needle = state.q.toLowerCase();
-  let list = DEALS.filter((d) => {
-    if (needle && !(d.title + " " + d.store + " " + d.category).toLowerCase().includes(needle)) return false;
-    if (state.category && d.category !== state.category) return false;
-    if (state.store && d.store !== state.store) return false;
-    if (state.mincut !== "any" && discountOf(d) < Number(state.mincut)) return false;
+function visibleDeals() {
+  const q = state.q.trim().toLowerCase();
+  const min = state.minCut === "any" ? 0 : Number(state.minCut);
+  let shown = deals.filter((d) => {
+    if (q && !`${d.title} ${d.store} ${d.category}`.toLowerCase().includes(q)) return false;
+    if (state.category !== "All categories" && d.category !== state.category) return false;
+    if (state.store !== "All stores" && d.store !== state.store) return false;
+    if (state.sale === "cyber" && !d.cyber) return false;
+    if (discountOf(d) < min) return false;
     return true;
   });
-  list = [...list].sort(SORTS[state.sort] || SORTS.cut);
-  return list;
-}
-
-function renderStats() {
-  const t = boardTotals(DEALS);
-  document.getElementById("stat-deals").textContent = String(t.count);
-  document.getElementById("stat-saving").textContent = money(t.totalSaving);
-  document.getElementById("stat-avg").textContent = t.avgDiscount + "%";
-  document.getElementById("stat-real").textContent = String(t.real);
-  summaryEl.textContent = summaryLine(t);
-}
-
-function fillOptions(el, values) {
-  for (const v of values) {
-    const opt = document.createElement("option");
-    opt.value = v;
-    opt.textContent = v;
-    el.appendChild(opt);
-  }
+  const by = {
+    cut: (a, b) => discountOf(b) - discountOf(a),
+    saving: (a, b) => savingOf(b) - savingOf(a),
+    price: (a, b) => a.price - b.price,
+  }[state.sort];
+  return [...shown].sort(by);
 }
 
 function renderBoard() {
-  const state = readHash();
-  document.getElementById("hero").hidden = false;
-  document.getElementById("stats-block").hidden = false;
-  searchEl.value = state.q;
-  categoryEl.value = state.category;
-  storeEl.value = state.store;
-  mincutEl.value = state.mincut;
-  sortEl.value = state.sort;
-  clearEl.hidden = state.q === "";
-  const list = applyFilters(state);
-  gridEl.innerHTML = boardHtml(list);
-  countEl.textContent = `Showing ${list.length} of ${DEALS.length} deals`;
-  boardEl.hidden = false;
-  detailEl.hidden = true;
-  detailEl.innerHTML = "";
+  const shown = visibleDeals();
+  const controls = boardControls(CATEGORIES, STORES, state);
+  app.innerHTML = boardPage({
+    totals: boardTotals(deals),
+    shown,
+    total: deals.length,
+    controls,
+    summary: summaryLine(deals),
+  });
+  app.querySelector("#q").addEventListener("input", (e) => {
+    state.q = e.target.value;
+    refreshListOnly();
+  });
+  for (const [id, key] of [
+    ["category", "category"],
+    ["store", "store"],
+    ["mincut", "minCut"],
+    ["sale", "sale"],
+    ["sort", "sort"],
+  ]) {
+    app.querySelector(`#${id}`).addEventListener("change", (e) => {
+      state[key] = e.target.value;
+      refreshListOnly();
+    });
+  }
 }
 
-function renderDetail(id) {
-  const deal = DEALS.find((d) => d.id === id);
-  document.getElementById("hero").hidden = true;
-  document.getElementById("stats-block").hidden = true;
-  detailEl.innerHTML = deal ? detailHtml(deal) : notFoundHtml(id);
-  boardEl.hidden = true;
-  detailEl.hidden = false;
+function refreshListOnly() {
+  // Re-render the cards and the count without rebuilding the controls,
+  // so the search box keeps focus and the typed text stays put.
+  const shown = visibleDeals();
+  const grid = app.querySelector(".grid");
+  const count = app.querySelector(".count");
+  if (!grid || !count) return;
+  grid.innerHTML =
+    shown.map(dealCard).join("\n") ||
+    '<p class="empty">No deal matches. Loosen a filter or clear the search.</p>';
+  count.textContent = `Showing ${shown.length} of ${deals.length} deals`;
+}
+
+function applyHashFilters() {
+  // Shareable filtered views: #/?mincut=50, #/?q=airpods&store=Amazon …
+  // A filter in the address bar wins over the defaults, and the controls
+  // show it, so a screenshot of a filtered board is the site itself.
+  const m = location.hash.match(/^#\/\?(.*)$/);
+  if (!m) return;
+  const params = new URLSearchParams(m[1]);
+  const q = params.get("q");
+  if (q !== null) state.q = q;
+  const cat = params.get("category");
+  if (cat && (cat === "All categories" || CATEGORIES.includes(cat))) state.category = cat;
+  const store = params.get("store");
+  if (store && (store === "All stores" || STORES.includes(store))) state.store = store;
+  const min = params.get("mincut");
+  if (min && ["any", "30", "50", "60"].includes(min)) state.minCut = min;
+  const sale = params.get("sale");
+  if (sale && ["all", "cyber"].includes(sale)) state.sale = sale;
+  const sort = params.get("sort");
+  if (sort && ["cut", "saving", "price"].includes(sort)) state.sort = sort;
 }
 
 function render() {
-  const state = readHash();
-  renderStats();
-  if (state.dealId) renderDetail(state.dealId);
-  else renderBoard();
+  window.__shotReady = false;
+  const match = location.hash.match(/^#\/deal\/([^/?]+)/);
+  if (match) {
+    const found = deals.find((d) => d.id === decodeURIComponent(match[1]));
+    document.title = `${found ? found.title : "Not found"} | Friday Verdict`;
+    app.innerHTML = found ? dealPage(found) : notFoundPage();
+  } else {
+    document.title = "Friday Verdict, Black Friday deals, checked today";
+    applyHashFilters();
+    renderBoard();
+  }
+  window.scrollTo(0, 0);
   window.__shotReady = true;
 }
 
-function onControl() {
-  const state = currentState();
-  clearEl.hidden = state.q === "";
-  writeHash(state);
-  const list = applyFilters(state);
-  gridEl.innerHTML = boardHtml(list);
-  countEl.textContent = `Showing ${list.length} of ${DEALS.length} deals`;
-}
-
-fillOptions(categoryEl, CATEGORIES);
-fillOptions(storeEl, STORES);
-
-for (const el of [searchEl, categoryEl, storeEl, mincutEl, sortEl]) {
-  el.addEventListener("input", onControl);
-  el.addEventListener("change", onControl);
-}
-clearEl.addEventListener("click", () => {
-  searchEl.value = "";
-  searchEl.focus();
-  onControl();
-});
-
-document.getElementById("checked-line").textContent =
-  `All ${DEALS.length} prices checked ${CHECKED_LABEL}.`;
+if (footerNote) footerNote.textContent = `All ${deals.length} prices checked: 27 on ${CHECKED_LABEL}, 32 new plus 6 re-checked on ${CHECKED_LABEL_2}. ${CYBER_COUNT} run through Cyber Monday, Mon 30 Nov 2026. Verdicts computed from the discount; see How we check below.`;
+void verdictOf;
 
 window.addEventListener("hashchange", render);
 render();
