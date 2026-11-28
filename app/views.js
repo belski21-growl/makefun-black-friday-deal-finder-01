@@ -26,7 +26,7 @@ function badge(deal) {
 export function dealCard(deal) {
     const v = verdictOf(deal);
     return `<article class="card">
-    <div class="tile-wrap">${tileFor(deal.category)}
+    <div class="tile-wrap">${deal.photo ? `<img class="tile-photo" src="${escape(deal.photo)}" alt="${escape(deal.title)}">` : tileFor(deal.category)}
         <span class="pct-badge">-${v.pct}%</span>
         ${deal.cyber ? `<span class="cyber-tag">Cyber Mon</span>` : ""}
     </div>
@@ -152,7 +152,7 @@ export function dealPage(deal, related) {
     return `<p><a class="back" href="#/">&larr; All deals</a></p>
 <article class="detail">
     <div class="detail-visual">
-        <div class="tile-wrap">${tileFor(deal.category)}
+        <div class="tile-wrap">${deal.photo ? `<img class="tile-photo" src="${escape(deal.photo)}" alt="${escape(deal.title)}">` : tileFor(deal.category)}
             <span class="pct-badge">-${v.pct}%</span>
             ${deal.cyber ? `<span class="cyber-tag">Cyber Mon</span>` : ""}
         </div>

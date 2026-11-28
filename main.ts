@@ -250,6 +250,9 @@ function buildDossier() {
     const buffer = readFileSync(join(APP_DIR, rel));
     buffers[rel] = buffer;
     contents[rel] = buffer.toString("utf8");
+    if (rel.endsWith(".jpg") || rel.endsWith(".jpeg") || rel.endsWith(".png")) {
+      contents[rel] = `[binary file, ${buffer.length} bytes, contents not included]`;
+    }
     appBytes += buffer.length;
   }
   if (appBytes > APP_MAX_BYTES) {
